@@ -1,0 +1,236 @@
+﻿@model ImageGenerationRequest
+
+@{
+    ViewData["Title"] = "AI Görsel Oluşturucu";
+}
+
+@* Yetki kontrolü *@
+@if (!User.IsInRole("Admin") && !User.IsInRole("Teacher"))
+{
+    <div class="container mt-4">
+        <div class="alert alert-danger text-center">
+            <h4>Erişim Yetkisi Yok</h4>
+            <p>Bu sayfaya sadece Admin ve Teacher yetkisine sahip kullanıcılar erişebilir.</p>
+            <a href="@Url.Action("Index", "Home")" class="btn btn-primary">Ana Sayfaya Dön</a>
+        </div>
+    </div>
+    return;
+}
+
+<div class="container mt-4">
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <div class="card shadow-lg">
+                <div class="card-header bg-primary text-white text-center">
+                    <h2>AI Görsel Oluşturucu</h2>
+                    <p class="mb-0">Hugging Face API ile yapay zeka görsel oluşturun</p>
+                </div>
+
+                <div class="card-body">
+                    <!-- API Bilgilendirme -->
+                    <div class="alert alert-info">
+                        <h5>Hugging Face API Token'ınızı alın:</h5>
+                        <ol class="mb-0">
+                            <li><a href="https://huggingface.co/join" target="_blank">HuggingFace.co</a>'da hesap oluşturun</li>
+                            <li><a href="https://huggingface.co/settings/tokens" target="_blank">Settings > Access Tokens</a>'a gidin</li>
+                            <li>"New token" oluşturun ve aşağıya yapıştırın</li>
+                        </ol>
+                    </div>
+
+                    <!-- Başarı Mesajı -->
+                    @if (ViewBag.SuccessMessage != null)
+                    {
+                        <div class="alert alert-success alert-dismissible fade show">
+                            @ViewBag.SuccessMessage
+                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                        </div>
+                    }
+
+                    <!-- Hata Mesajı -->
+                    @if (ViewBag.ErrorMessage != null)
+                    {
+                        <div class="alert alert-danger alert-dismissible fade show">
+                            @ViewBag.ErrorMessage
+                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                        </div>
+                    }
+
+                    <!-- Form -->
+                    <form method="post" asp-action="GenerateImage" asp-controller="ImageGenerator" class="needs-validation" novalidate>
+                        <div class="mb-3">
+                            <label asp-for="ApiToken" class="form-label fw-bold">Hugging Face API Token (Opsiyonel)</label>
+                            <input asp-for="ApiToken" type="password" class="form-control" 
+                                   placeholder="hf_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" />
+                            <span asp-validation-for="ApiToken" class="text-danger"></span>
+                        </div>
+
+                        <div class="mb-3">
+                            <label asp-for="Prompt" class="form-label fw-bold">Görsel Açıklaması (İngilizce)</label>
+                            <textarea asp-for="Prompt" class="form-control" rows="3" 
+                                      placeholder="a beautiful sunset over mountains, digital art, highly detailed" 
+                                      required></textarea>
+                            <span asp-validation-for="Prompt" class="text-danger"></span>
+                            <div class="form-text">İngilizce açıklama yazın. Detaylı açıklamalar daha iyi sonuç verir.</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label asp-for="SelectedModel" class="form-label fw-bold">Model Seçimi</label>
+                            <select asp-for="SelectedModel" class="form-select">
+                                @if (ViewBag.AvailableModels != null)
+                                {
+                                    @foreach (string m in ViewBag.AvailableModels)
+                                    {
+                                        <option value="@m">@m</option>
+                                    }
+                                }
+                            </select>
+                        </div>
+
+                        <div class="d-grid">
+                            <button type="submit" class="btn btn-primary btn-lg" id="generateBtn">
+                                Görsel Oluştur
+                            </button>
+                        </div>
+                    </form>
+
+                    <!-- AJAX Form (Alternatif) -->
+                    <hr class="my-4">
+                    <h5>Veya AJAX ile oluştur:</h5>
+                    <button type="button" class="btn btn-success" id="generateAjaxBtn" onclick="generateWithAjax()">
+                        AJAX ile Oluştur
+                    </button>
+
+                    <!-- Loading Spinner -->
+                    <div id="loading" class="text-center mt-4" style="display: none;">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">Yükleniyor...</span>
+                        </div>
+                        <p class="mt-2">Görsel oluşturuluyor, lütfen bekleyin...</p>
+                    </div>
+
+                    <!-- Oluşturulan Görsel -->
+                    @if (ViewBag.GeneratedImage != null)
+                    {
+                        <div class="mt-4 text-center" id="imageResult">
+                            <h5>Oluşturulan Görsel:</h5>
+                            <img src="@ViewBag.GeneratedImage" class="img-fluid rounded shadow" alt="Generated Image" style="max-height: 500px;">
+                            <div class="mt-2">
+                                <button type="button" class="btn btn-outline-primary" onclick="downloadImage('@ViewBag.GeneratedImage')">
+                                    İndir
+                                </button>
+                            </div>
+                        </div>
+                    }
+                    <div id="ajaxImageResult" class="mt-4 text-center" style="display: none;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // Form validasyonu
+        (function() {
+            'use strict';
+            window.addEventListener('load', function() {
+                var forms = document.getElementsByClassName('needs-validation');
+                Array.prototype.forEach.call(forms, function(form) {
+                    form.addEventListener('submit', function(event) {
+                        if (!form.checkValidity()) {
+                            event.preventDefault();
+                            event.stopPropagation();
+                        } else {
+                            showLoading();
+                        }
+                        form.classList.add('was-validated');
+                    }, false);
+                });
+            }, false);
+        })();
+
+        // Loading göster/gizle
+        function showLoading() {
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('generateBtn').disabled = true;
+        }
+
+        function hideLoading() {
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('generateBtn').disabled = false;
+            document.getElementById('generateAjaxBtn').disabled = false;
+        }
+
+        // AJAX ile görsel oluştur
+        async function generateWithAjax() {
+            const apiToken = document.querySelector('input[name="ApiToken"]').value;
+            const prompt = document.querySelector('textarea[name="Prompt"]').value;
+            const selectedModel = document.querySelector('select[name="SelectedModel"]').value;
+
+            if (!prompt) {
+                alert('Lütfen görsel açıklamasını girin.');
+                return;
+            }
+
+            document.getElementById('generateAjaxBtn').disabled = true;
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('ajaxImageResult').style.display = 'none';
+
+            try {
+                const response = await fetch('@Url.Action("GenerateImageAjax", "ImageGenerator")', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ ApiToken: apiToken, Prompt: prompt, SelectedModel: selectedModel })
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    document.getElementById('ajaxImageResult').innerHTML = `
+                        <h5>Oluşturulan Görsel (AJAX):</h5>
+                        <img src="${result.imageUrl}" class="img-fluid rounded shadow" alt="Generated Image" style="max-height: 500px;">
+                        <div class="mt-2">
+                            <button type="button" class="btn btn-outline-primary" onclick="downloadImage('${result.imageUrl}')">
+                                İndir
+                            </button>
+                        </div>
+                    `;
+                    document.getElementById('ajaxImageResult').style.display = 'block';
+                    showAlert('success', result.message);
+                } else {
+                    showAlert('danger', result.message);
+                }
+            } catch (error) {
+                console.error('AJAX Hatası:', error);
+                showAlert('danger', 'Bir hata oluştu. Lütfen tekrar deneyin.');
+            } finally {
+                hideLoading();
+            }
+        }
+
+        function showAlert(type, message) {
+            const alertDiv = document.createElement('div');
+            alertDiv.className = `alert alert-${type} alert-dismissible fade show`;
+            alertDiv.innerHTML = `
+                ${message}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            `;
+            document.querySelector('.card-body').insertBefore(alertDiv, document.querySelector('form'));
+
+            setTimeout(() => {
+                if (alertDiv.parentNode) alertDiv.remove();
+            }, 5000);
+        }
+
+        function downloadImage(imageUrl) {
+            const link = document.createElement('a');
+            link.href = imageUrl;
+            link.download = `ai-generated-image-${Date.now()}.png`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        window.addEventListener('load', hideLoading);
+    </script>
+}

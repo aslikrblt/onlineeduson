@@ -1,0 +1,31 @@
+﻿@model CreateTestimonialDto
+@{
+    ViewData["Title"] = "Yeni Referans Ekleme Sayfası";
+    Layout = "~/Views/Shared/_AdminLayout.cshtml";
+}
+
+<form method="post">
+    <label>Ad Soyad</label>
+    <input type="text" asp-for="Name" class="form-control" />
+    <snap asp-validation-for="Name" class="text-danger"></snap>
+    <br />
+    <label>Unvan</label>
+    <input type="text" asp-for="Title" class="form-control" />
+    <snap asp-validation-for="Title" class="text-danger"></snap>
+    <br />
+    <label>Resim Url</label>
+    <input type="text" asp-for="ImageUrl" class="form-control" />
+    <snap asp-validation-for="ImageUrl" class="text-danger"></snap>
+    <br />
+    <label>Yorum</label>
+    <textarea type="text" asp-for="Comment" class="form-control" rows="3"></textarea>
+    <snap asp-validation-for="Comment" class="text-danger"></snap>
+    <br />
+    <label>Puan (5 üzerinden)</label>
+    <input type="number" asp-for="Star" class="form-control" />
+    <snap asp-validation-for="Star" class="text-danger"></snap>
+    <br />
+    <button class="btn btn-outline-primary">Kaydet</button>
+</form>
+
+
